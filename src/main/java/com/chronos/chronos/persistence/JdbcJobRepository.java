@@ -40,13 +40,14 @@ public class JdbcJobRepository {
                 .addValue("queue", s.queue())
                 .addValue("payload", s.payloadJson())
                 .addValue("priority", s.priority())
-                .addValue("runAt", Timestamp.from(s.runAt() == null ? Instant.now() : s.runAt()))
+                .addValue("runAt", s.runAt() == null ? null : Timestamp.from(s.runAt()), Types.TIMESTAMP)
                 .addValue("maxAttempts", s.maxAttempts() == null ? 5 : s.maxAttempts())
                 .addValue("idem", s.idempotencyKey(), Types.VARCHAR);
 
         List<UUID> created = jdbc.query("""
                 INSERT INTO jobs (tenant, queue, payload, priority, run_at, max_attempts, idempotency_key)
-                VALUES (:tenant, :queue, CAST(:payload AS jsonb), :priority, :runAt, :maxAttempts, :idem)
+                VALUES (:tenant, :queue, CAST(:payload AS jsonb), :priority,
+                        COALESCE(CAST(:runAt AS timestamptz), now()), :maxAttempts, :idem)
                 ON CONFLICT (tenant, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
                 RETURNING id
                 """, p, (rs, i) -> rs.getObject("id", UUID.class));
