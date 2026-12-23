@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/chronos
+    username: chronos
+    password: chronos
+  data:
+    redis:
+      host: localhost
+      port: 6379
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+chronos:
+  worker:
+    enabled: true
+    queue: default
+    slots: 8
+    lease-seconds: 30
