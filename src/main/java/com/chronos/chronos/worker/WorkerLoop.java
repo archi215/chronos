@@ -23,6 +23,7 @@ public class WorkerLoop implements SmartLifecycle {
     private final JdbcJobRepository repo;
     private final HandlerRegistry registry;
     private final RetryPolicy retryPolicy;
+    private final LeaseHeartbeat heartbeat;
     private final String queue;
     private final Duration lease;
     private final Semaphore slots;
@@ -33,12 +34,14 @@ public class WorkerLoop implements SmartLifecycle {
     private Thread claimThread;
 
     public WorkerLoop(JdbcJobRepository repo, HandlerRegistry registry, RetryPolicy retryPolicy,
+                      LeaseHeartbeat heartbeat,
                       @Value("${chronos.worker.queue}") String queue,
                       @Value("${chronos.worker.slots}") int slotCount,
                       @Value("${chronos.worker.lease-seconds}") int leaseSeconds) {
         this.repo = repo;
         this.registry = registry;
         this.retryPolicy = retryPolicy;
+        this.heartbeat = heartbeat;
         this.queue = queue;
         this.lease = Duration.ofSeconds(leaseSeconds);
         this.slots = new Semaphore(slotCount);
@@ -98,14 +101,18 @@ public class WorkerLoop implements SmartLifecycle {
     }
 
     private void execute(Job j) {
+        ScheduledFuture<?> hb = heartbeat.start(j, workerId);
         try {
             registry.get(j.queue()).handle(j);
+            hb.cancel(false);
             if (!repo.ack(j.id(), workerId)) log.warn("lost lease for job {}, result discarded", j.id());
         } catch (Exception e) {
+            hb.cancel(false);
             Duration delay = retryPolicy.nextDelay(j.attempts());
             repo.fail(j.id(), workerId, truncate(e.toString()), delay);
             log.warn("job {} failed (attempt {}), retry in {}", j.id(), j.attempts(), delay);
         } finally {
+            hb.cancel(false);
             slots.release();
         }
     }
