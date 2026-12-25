@@ -136,4 +136,16 @@ public class JdbcJobRepository {
                 WHERE id = :id AND status = 'PENDING'
                 """, new MapSqlParameterSource("id", id)) == 1;
     }
+    public Optional<Job> findByIdForTenant(UUID id, String tenant) {
+        return jdbc.query("SELECT * FROM jobs WHERE id = :id AND tenant = :tenant",
+                        new MapSqlParameterSource("id", id).addValue("tenant", tenant), MAPPER)
+                .stream().findFirst();
+    }
+
+    public boolean cancelForTenant(UUID id, String tenant) {
+        return jdbc.update("""
+                UPDATE jobs SET status = 'CANCELLED', updated_at = now()
+                WHERE id = :id AND tenant = :tenant AND status = 'PENDING'
+                """, new MapSqlParameterSource("id", id).addValue("tenant", tenant)) == 1;
+    }
 }

@@ -18,3 +18,5 @@ chronos:
     queue: default
     slots: 8
     lease-seconds: 30
+  admin:
+    key: ${CHRONOS_ADMIN_KEY:dev-admin}

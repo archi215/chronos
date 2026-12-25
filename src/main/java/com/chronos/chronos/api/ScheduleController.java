@@ -24,9 +24,8 @@ public class ScheduleController {
 
     public ScheduleController(JdbcCronRepository repo) { this.repo = repo; }
 
-    // PLACEHOLDER auth: the API key doubles as the tenant id (same as JobController).
     @PostMapping
-    public ResponseEntity<Map<String, Object>> create(@RequestHeader("X-API-Key") String apiKey,
+    public ResponseEntity<Map<String, Object>> create(@RequestAttribute("tenant") String tenant,
                                                       @Valid @RequestBody ScheduleRequest r) {
         Instant next;
         try {
@@ -34,19 +33,19 @@ public class ScheduleController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "invalid cron: " + e.getMessage()));
         }
-        UUID id = repo.create(apiKey, r.queue(), r.cron(),
+        UUID id = repo.create(tenant, r.queue(), r.cron(),
                 r.payload() == null ? "{}" : r.payload().toString(), next);
         return ResponseEntity.status(201).body(Map.of("id", id, "nextRunAt", next.toString()));
     }
 
     @GetMapping
-    public List<CronSchedule> list(@RequestHeader("X-API-Key") String apiKey) {
-        return repo.listByTenant(apiKey);
+    public List<CronSchedule> list(@RequestAttribute("tenant") String tenant) {
+        return repo.listByTenant(tenant);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@RequestHeader("X-API-Key") String apiKey, @PathVariable UUID id) {
-        return repo.delete(id, apiKey) ? ResponseEntity.noContent().build()
+    public ResponseEntity<Void> delete(@RequestAttribute("tenant") String tenant, @PathVariable UUID id) {
+        return repo.delete(id, tenant) ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }
 }
