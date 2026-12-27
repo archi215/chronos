@@ -8,9 +8,24 @@ services:
       POSTGRES_DB: chronos
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chronos"]
+      interval: 3s
+      retries: 20
   redis:
     image: redis:7
     container_name: chronos-redis
     ports: ["6379:6379"]
+  app:
+    build: .
+    profiles: ["app"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports: ["8080:8080"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chronos
+      SPRING_DATA_REDIS_HOST: redis
+      CHRONOS_ADMIN_KEY: change-me
 volumes:
   pgdata:
